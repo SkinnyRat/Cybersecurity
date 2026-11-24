@@ -14,8 +14,6 @@ vulnerability classes to reach a foothold. Covers PEN-200 **Modules 8, 9, 10**. 
 > XSS lives in `attacks.md` (with SQLi), **not** in the enumeration note — both are injection attacks. Enumeration
 > is everything *up to* finding the bug; the other two notes are the exploitation.
 
----
-
 ## The web loop — from a URL to a shell
 
 1. **Fingerprint** the server + stack — `nmap -sV --script=http-enum`, `whatweb`, response headers. *(enumeration.md §8.2–8.3)*
