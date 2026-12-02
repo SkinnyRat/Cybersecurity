@@ -78,16 +78,6 @@
 
 ---- 
 
-### NoSQL injections 
-
-1. Wild goose hunt 
-
-    Source code given => Mongodb for user creds => try `username=admin&password[$gt]=` 
-
-    See [python exploit](https://infosecwriteups.com/htb-challenge-write-up-wild-goose-hunt-a3e3a20e7b21) used to brute force password. 
-
----- 
-
 ### IDOR and XSS 
 
 1. Only Hacks 
@@ -95,6 +85,16 @@
     Browse around, register and try the chat => try XSS `<iframe src="javascript:alert(document.cookie)">` 
 
     Use Burp | ffuf to brute force chat IDs, ie `/chat/?rid=FUZZ`. 
+
+---- 
+
+### NoSQL injections 
+
+1. Wild goose hunt 
+
+    Source code given => Mongodb for user creds => try `username=admin&password[$gt]=` 
+
+    See [python exploit](https://infosecwriteups.com/htb-challenge-write-up-wild-goose-hunt-a3e3a20e7b21) used to brute force password. 
 
 ---- 
 
