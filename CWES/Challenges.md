@@ -1,13 +1,19 @@
 
 #### HTB Web Challenges 
 
-JSCalc 
+Baby bonechewercon 
 
 
 
 ---- 
 
-Looking glass 
+Trapped source 
+
+
+
+---- 
+
+OpenSecret 
 
 
 
@@ -25,25 +31,49 @@ Baby auth
 
 ---- 
 
-JSCalc 
+Looking glass 
 
 
 
 ---- 
 
-Baby nginxatsu 
+Flag command 
 
 
 
 ---- 
 
-Baby Bonechewercon 
+JScalc 
 
 
 
 ---- 
 
-Phonebook 
+Only Hacks 
+
+
+
+---- 
+
+Wild Goose Hunt 
+
+
+
+---- 
+
+Baby Ngnixatsu 
+
+
+
+---- 
+
+Proxy as a service 
+
+
+
+---- 
+
+Armaxis 
 
 
 
@@ -55,5 +85,13 @@ Templated
 
 ---- 
 
+Phonebook 
 
+
+
+---- 
+
+Addition => Coding challenge rather than Web challenge. 
+
+---- 
 
