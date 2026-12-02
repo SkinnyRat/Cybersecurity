@@ -1,5 +1,5 @@
 
-## HTB Web Pentester Skills Assessments to Do or Re-do 
+## HTB Web Pentester Skills Assessments  
 
 - Web proxies 
 - Info gathering 
