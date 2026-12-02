@@ -46,11 +46,21 @@
 
 1. Baby auth 
 
-    AAA 
+    AAAA 
 
 2. Armaxis 
 
-    BBB 
+    BBBB 
+
+---- 
+
+### IDOR and XSS 
+
+1. Only Hacks 
+
+    Browse around, register and try the chat => try XSS `<iframe src="javascript:alert(document.cookie)">` 
+
+    Use Burp | ffuf to brute force chat IDs, ie `/chat/?rid=FUZZ`. 
 
 ---- 
 
@@ -75,16 +85,6 @@
 2. Looking glass 
 
     Ping `10.20.30.40 ; ls ..` then ping `10.20.30.40 ; cat ../flag.txt`. 
-
----- 
-
-### IDOR and XSS 
-
-1. Only Hacks 
-
-    Browse around, register and try the chat => try XSS `<iframe src="javascript:alert(document.cookie)">` 
-
-    Use Burp | ffuf to brute force chat IDs, ie `/chat/?rid=FUZZ`. 
 
 ---- 
 
