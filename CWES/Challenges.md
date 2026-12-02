@@ -88,9 +88,13 @@
 
 ---- 
 
-Only Hacks 
+### IDOR and XSS 
 
+1. Only Hacks 
 
+    Browse around, register and try the chat => try XSS `<iframe src="javascript:alert(document.cookie)">` 
+
+    Use Burp | ffuf to brute force chat IDs, ie `/chat/?rid=FUZZ`. 
 
 ---- 
 
