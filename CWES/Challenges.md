@@ -14,7 +14,7 @@
 
 3. Flag command 
 
-    Source code given => app fetches stuff from `/api/options` 
+    Source code given => observe that app fetches stuff from `/api/options` 
 
     Navigating to `/api/options` reveals secret command needed. 
 
@@ -46,11 +46,15 @@
 
 1. Baby auth 
 
-    AAAA 
+    Browse around, register and observe that **PHPSESSID** is base64 => make our own admin cookie. 
 
 2. Armaxis 
 
-    BBBB 
+    Source code given => discover admin's email; browse around, register to find password reset page. 
+
+    Modify password reset request to update admin's password, log in as admin. 
+
+    Observe that page uses Markdown => try `![alt text](file:///flag.txt)` => view page source to get base64 flag. 
 
 ---- 
 
