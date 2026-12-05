@@ -110,6 +110,12 @@
 
     See [python exploit](https://medium.com/@riy4z/htb-phonebook-26c82c13c96d) used to brute force password. 
 
-2. Addition => Coding challenge rather than Web challenge. 
+2. Saturn 
+
+    Source code given => **SSRF needs external tool!** => URL shorterner for http://127.0.0.1/secret 
+
+3. Addition => Coding challenge rather than Web challenge. 
+
+4. Reversal => Coding challenge rather than Web challenge. 
 
 ---- 
