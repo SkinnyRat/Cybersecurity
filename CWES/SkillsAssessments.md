@@ -4,7 +4,6 @@
 - Web proxies 
 - Info gathering 
 - [Fuzzing](#fuzzing) 
-- JavaScript 
 - XSS 
 - SQLi 
 - Command injection 
@@ -75,6 +74,7 @@ ffuf -u 'http://{{IP}}/{{API}}/security-question-answers' -X 'POST' -H 'accept: 
 ```
 
 Next log in as found user and observe that `PATCH /api/v2/suppliers/current-user/cv` allows "file:///flag.txt" in URI field. 
+
 Finally call `GET /api/v2/suppliers/current-user/cv` to get the flag in base64. 
 
 ---- 

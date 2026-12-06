@@ -100,6 +100,16 @@
 
     See [python exploit](https://infosecwriteups.com/htb-challenge-write-up-wild-goose-hunt-a3e3a20e7b21) used to brute force password. 
 
+2. Blackout ops 
+
+    GraphQL challenge, but on web ui just try registering & checking requests in dev tools anyway even without creds. 
+
+    See [solution](https://ilias1988.me/writeups/hackthebox/challenges/web/blackout-ops/) for GraphQL specific hacks. 
+
+3. SpeedNet 
+
+    GraphQL again wtf => see [solution](https://ilias1988.me/writeups/hackthebox/challenges/web/speednet/) for automated exploit. 
+
 ---- 
 
 ### Random challenges 
