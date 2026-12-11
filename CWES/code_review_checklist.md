@@ -1,0 +1,89 @@
+# Code review checklist
+
+Built from the things I've missed in practice exercises (see `CodeReviews/`). Work through it after the first read-through, before writing up findings.
+
+Sections:
+- [General web code reviews](#general-web-code-reviews)
+- _AWS IAM, serverless, etc. to be added later_
+
+---
+
+## General web code reviews
+
+### 1. Find sinks first, then trace backwards
+Don't ask "does this endpoint have auth?". Grep for sinks and trace each one back to its source.
+- [ ] SQL built with f-strings / `%` / `+` (`execute(f"`), including column names and `ORDER BY`
+- [ ] Template engines fed user input as *source* (`render_template_string`, `Template(... + x)`), not as a variable
+- [ ] Deserialization: `pickle.loads`, `yaml.load` (non-safe loader), `marshal`, `eval`/`exec`
+- [ ] Shell/process: `os.system`, `subprocess(shell=True)`, `os.popen`
+- [ ] File access: `open(f"...{x}...")`, `send_file`, anything joining paths
+- [ ] Outbound requests with user-controlled URLs (`requests.get(x)`): SSRF
+- [ ] Secret/token compares with `==` (use `hmac.compare_digest`)
+- [ ] `random` / `time` / `md5` used to generate tokens (need `secrets`)
+- [ ] Logging of request bodies, tokens, paths with `?token=`, or raw messages
+
+### 2. Trust boundaries: where does each value come from?
+- [ ] **Role / user id / price / `is_admin` read from the request body** (missed 3 times). Authorize only on server-side identity.
+- [ ] Mass assignment: loops over user-supplied keys into UPDATE/setattr
+- [ ] IDOR: object ids in the URL/body checked against the session user?
+- [ ] Authorization on *every* object type (private rooms, admin ops), not just "is logged in"
+- [ ] For each chain step, confirm in the code which role/privilege you actually have at that point (a forged token isn't admin if the code hard-codes `role: "user"`)
+
+### 3. Dangerous defaults and config
+- [ ] `os.environ.get("X", "default")` for secrets / keys (empty or guessable defaults)
+- [ ] No token expiry (`exp`), no replay protection
+- [ ] Binding `0.0.0.0`, debug mode, plain HTTP/WS behind a proxy
+- [ ] CORS `*` with credentials, missing `Origin` checks, cookie flags (`SameSite`, `Secure`, `HttpOnly`)
+- [ ] Size/time limits left off (`max_size=None`, no timeouts, no rate limits, unbounded lists)
+
+### 4. Concurrency and business logic
+- [ ] Check-then-act gaps: any `await`, `sleep`, DB call or network call between a check and the update (TOCTOU)
+- [ ] Money/quantity fields: negative values, zero, huge values, float rounding
+- [ ] Single-use things (coupons, reset tokens, invites): marked used *before* any yield, atomically
+- [ ] Remember one connection is often sequential; races need several concurrent connections/requests
+
+### 5. Authentication and sessions
+- [ ] Non-constant-time compares, uniform error messages (user enumeration), uniform timing
+- [ ] Password hashing: fast hash (SHA-256/MD5) vs bcrypt/argon2
+- [ ] Reset flow: CSPRNG token, expiry, single use, Host-header poisoning in reset links
+- [ ] Tokens in URLs/query strings (end up in logs, history, Referer)
+- [ ] Cookie-authenticated endpoints: CSRF / CSWSH protection?
+
+### 6. Errors and logging
+- [ ] `repr(e)` / stack traces / SQL errors returned to the client (CWE-209)
+- [ ] Secrets, tokens, passwords, raw payloads written to logs
+- [ ] Exceptions that abort a loop and skip cleanup (broadcast loops, resource release, `finally`)
+
+### 7. WebSockets (ws:// and wss://)
+- [ ] **Origin check in the handshake.** WebSockets are not covered by CORS; a missing check allows Cross-Site WebSocket Hijacking when auth is by cookie (`origins=[...]` in `websockets.serve`)
+- [ ] Cookie flags: `SameSite=Lax/Strict`; remember sibling subdomains are same-site
+- [ ] Auth happens at the handshake *and* per message: are privileged ops (`admin`, private rooms) re-authorized on each frame?
+- [ ] Token passed in the URL query string (logged by app, proxy, browser history); prefer a first message or `Sec-WebSocket-Protocol`
+- [ ] Message dispatch (`op` / `type` / `action`): treat every field in the frame as untrusted, including `role`, `room`, `user`
+- [ ] Authorization on rooms/channels/topics: join, publish and history reads each checked
+- [ ] Frame contents relayed to other clients: stored XSS if rendered as HTML
+- [ ] Limits: `max_size`, `max_queue`, ping/keepalive, per-connection rate limits, connection caps per IP/user
+- [ ] Broadcast loops: sequential `await send` (slow client blocks all), unhandled `ConnectionClosed`, members never removed (use `finally`)
+- [ ] Per-connection handlers are sequential, but several connections interleave at every `await`: races need many connections
+- [ ] Error replies to the client (`repr(e)`), and logging of raw frames
+- [ ] Plain `ws://` exposed directly (proxy bypass), binding `0.0.0.0`
+- [ ] Binary/serialized frames: pickle, msgpack with extensions, unchecked base64
+
+### 8. Writing it up (interview habits)
+- [ ] For each finding: CWE, who can reach it (unauthenticated / any user / admin), severity
+- [ ] **Exact payload**, not a description (e.g. a pickle needs a class with `__reduce__`, base64-encoded; traversal vs. command injection are different)
+- [ ] Note limits on the exploit (forced suffix like `.log`, sequential processing, browser SameSite rules)
+- [ ] **State the chain** in one sentence (e.g. "SQLi leaks reset token, so account takeover")
+- [ ] **Rank** the findings; say what you'd fix first and why
+- [ ] State impact assumptions when severity depends on context ("balance matters if it buys something real")
+- [ ] Give the fix for each, not just the problem
+
+### Quick payload reference
+| Class | Probe | Exploit |
+|---|---|---|
+| SSTI (Jinja2) | `{{7*7}}` -> `49` | `{{cycler.__init__.__globals__.os.popen('id').read()}}` |
+| Pickle | n/a | `class P: __reduce__ = lambda s: (os.system, ("id",))`, then `base64(pickle.dumps(P()))` |
+| PyYAML | n/a | `!!python/object/apply:os.system ["id"]` |
+| Path traversal | `../` | `../../var/log/nginx/access` (account for forced suffixes) |
+| SSRF | `http://127.0.0.1:PORT` | `http://169.254.169.254/latest/meta-data/` (`requests` doesn't support `file://`) |
+| CSWSH | missing `Origin` check | page JS: `new WebSocket("wss://target/ws")` sends the victim's cookies |
