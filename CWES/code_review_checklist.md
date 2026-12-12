@@ -4,7 +4,8 @@ Built from the things I've missed in practice exercises (see `CodeReviews/`). Wo
 
 Sections:
 - [General web code reviews](#general-web-code-reviews)
-- _AWS IAM, serverless, etc. to be added later_
+- [AWS IAM and serverless](#aws-iam-and-serverless)
+- _APIs, etc. to be added later_
 
 ---
 
@@ -87,3 +88,50 @@ Don't ask "does this endpoint have auth?". Grep for sinks and trace each one bac
 | Path traversal | `../` | `../../var/log/nginx/access` (account for forced suffixes) |
 | SSRF | `http://127.0.0.1:PORT` | `http://169.254.169.254/latest/meta-data/` (`requests` doesn't support `file://`) |
 | CSWSH | missing `Origin` check | page JS: `new WebSocket("wss://target/ws")` sends the victim's cookies |
+
+---
+
+## AWS IAM and serverless
+
+Built from exercise #04 (`CodeReviews/aws_iam_04.py`). Read the policy documents as an attacker holding each principal, then read the code as the Lambda's own role.
+
+### 1. Privilege escalation primitives (look for these on `Resource: "*"`)
+- [ ] `iam:PassRole` + `lambda:CreateFunction` + `lambda:InvokeFunction` (run code as any role the service can assume); also `ec2:RunInstances`, `cloudformation:CreateStack`, `glue`, `sagemaker` with PassRole
+- [ ] `lambda:UpdateFunctionCode` / `UpdateFunctionConfiguration` on `*` (hijack a privileged function or change its env vars)
+- [ ] `iam:AttachUserPolicy` / `AttachRolePolicy` / `PutUserPolicy` / `PutRolePolicy` (self-attach admin)
+- [ ] `iam:CreatePolicyVersion` (+ `SetDefaultPolicyVersion`) (rewrite a customer-managed policy)
+- [ ] `iam:CreateAccessKey` / `CreateLoginProfile` / `UpdateLoginProfile` (take over another user)
+- [ ] `iam:CreateRole` + `AttachRolePolicy` (mint an admin role), `iam:UpdateAssumeRolePolicy` (change who can assume a role)
+- [ ] `iam:TagUser` / `TagRole` when authorization depends on tags (ABAC)
+- [ ] `sts:AssumeRole` on `*`: which roles trust the caller?
+
+### 2. Trust policies
+- [ ] Cross-account principal is `:root` with **no ExternalId** (confused deputy)
+- [ ] GitHub OIDC `sub` with wildcards (`repo:org/*`): pin the repo and ref/environment; require the `aud` condition
+- [ ] Trust to an entire account instead of a specific role
+- [ ] Break-glass roles: MFA, source-IP, and alerting conditions
+
+### 3. Policy language traps
+- [ ] `Allow` + `NotAction` (allows everything else), `NotResource`
+- [ ] `BoolIfExists` / `...IfExists` conditions pass when the key is absent (`aws:MultiFactorAuthPresent` is absent for long-term keys)
+- [ ] Wildcards match `/`: `arn:aws:s3:::*` matches every object, `dev-*` name prefixes match other accounts' buckets (S3 names are global)
+- [ ] `Describe*`, `Get*`, `List*` are broader than they look (`iam:GetAccountAuthorizationDetails`, `ec2:DescribeInstanceAttribute` user data, `s3:GetBucket*`)
+- [ ] Missing `Deny` guardrails, permissions boundaries, SCPs; resource-based vs identity-based policy gaps
+
+### 4. Lambda / broker code (confused deputy)
+- [ ] The function acts with *its* role, not the caller's: every request field that reaches an AWS API call is a privilege boundary
+- [ ] Identity read from the event (`requestContext`): can the function be **invoked directly** (`lambda:InvokeFunction`), bypassing API Gateway?
+- [ ] Authorization flags or role names read from the **request body** (`force`, `role`, `user`, `actions`)
+- [ ] Denylist checks on identifiers (`"Admin" in arn`): find the bypass (`IAMFullAccess`), prefer an exact allowlist
+- [ ] Fail-open defaults (`role or ADMIN_ROLE_ARN`)
+- [ ] `sts:AssumeRole` without a session `Policy`, `SourceIdentity`, or sensible `DurationSeconds`
+- [ ] `put_bucket_policy` replaces the whole policy; grants need expiry/conditions and a cleanup path
+- [ ] State in global/in-memory variables (per container, lost on cold start); one invocation per container, so look for lost state, not threads
+- [ ] ARNs/identities derived with `split("/")[-1]` (session names are caller-controlled for assumed roles)
+- [ ] Credentials, access keys, session tokens in logs; `repr(e)` returned to the client
+
+### 5. Writing it up for IAM reviews
+- [ ] Name the technique (for example "PassRole + CreateFunction + Invoke") and the end state (admin, takeover of user X)
+- [ ] State **reachability**: which principal can call which API, and via which path (gateway vs direct invoke)
+- [ ] Give the exact call sequence, in order
+- [ ] Fix in terms of IAM: scoped resources, conditions (`iam:PassedToService`, ExternalId, `aud`/`sub`), permissions boundary, SCP

@@ -1,0 +1,199 @@
+# Code review practice #05 (1/3): SAM template for an order-processing API
+# Files: sam_deploy_05_template.yaml (this), sam_deploy_05_app.py (Lambda code),
+#        sam_deploy_05_pipeline.yaml (CI/CD that builds and deploys it).
+# Task: review all three as one system. For each finding give: the class (CWE or
+# AWS misconfig / privesc technique), the exact request or CLI call an attacker
+# would use, severity, fix. Then rank, and describe the chains
+# (internet -> ... -> account takeover / data theft).
+# Tip: start with "what is reachable from the internet with no credentials", then
+# "what can each execution role do if its code is exploited", then "who can change
+# what gets deployed".
+# Context: acme-corp, account 111111111111, us-east-1. Prod stack name: orders-prod.
+
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Orders API
+
+Parameters:
+  Stage:
+    Type: String
+    Default: prod
+  AdminToken:
+    Type: String
+    Default: changeme
+  DbPassword:
+    Type: String
+    Default: Summer2024!
+  PartnerAccountId:
+    Type: String
+    Default: '*'
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 900
+    MemorySize: 3008
+    Environment:
+      Variables:
+        TABLE: !Ref OrdersTable
+        BUCKET: !Ref ReportsBucket
+        ADMIN_TOKEN: !Ref AdminToken
+        DB_PASSWORD: !Ref DbPassword
+        API_KEY: '{{resolve:ssm:/orders/payment-api-key}}'
+        STAGE: !Ref Stage
+  Api:
+    Cors:
+      AllowOrigin: "'*'"
+      AllowHeaders: "'*'"
+      AllowMethods: "'*'"
+      AllowCredentials: true
+
+Resources:
+  OrdersApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: !Ref Stage
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          LoggingLevel: INFO
+          DataTraceEnabled: true
+          MetricsEnabled: true
+      Auth:
+        DefaultAuthorizer: HeaderAuthorizer
+        Authorizers:
+          HeaderAuthorizer:
+            FunctionArn: !GetAtt AuthorizerFunction.Arn
+            Identity:
+              Header: Authorization
+              ReauthorizeEvery: 3600
+
+  AuthorizerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.authorizer
+      CodeUri: src/
+      Policies:
+        - AWSLambdaBasicExecutionRole
+
+  OrdersFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.orders
+      CodeUri: src/
+      Layers:
+        - arn:aws:lambda:us-east-1:210987654321:layer:acme-utils:LATEST
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action: ['dynamodb:*']
+              Resource: '*'
+            - Effect: Allow
+              Action: ['s3:*']
+              Resource: '*'
+            - Effect: Allow
+              Action: ['secretsmanager:GetSecretValue', 'kms:Decrypt']
+              Resource: '*'
+      Events:
+        List:
+          Type: Api
+          Properties: {RestApiId: !Ref OrdersApi, Path: /orders, Method: get}
+        Create:
+          Type: Api
+          Properties: {RestApiId: !Ref OrdersApi, Path: /orders, Method: post}
+        Report:
+          Type: Api
+          Properties: {RestApiId: !Ref OrdersApi, Path: '/reports/{name}', Method: get, Auth: {Authorizer: NONE}}
+        Webhook:
+          Type: Api
+          Properties: {RestApiId: !Ref OrdersApi, Path: /webhook, Method: post, Auth: {Authorizer: NONE}}
+        Admin:
+          Type: Api
+          Properties: {RestApiId: !Ref OrdersApi, Path: '/admin/{proxy+}', Method: any, Auth: {ApiKeyRequired: true}}
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.worker
+      CodeUri: src/
+      Policies:
+        - AWSLambdaBasicExecutionRole
+        - SQSPollerPolicy: {QueueName: !GetAtt JobsQueue.QueueName}
+        - AdministratorAccess
+      Events:
+        Jobs:
+          Type: SQS
+          Properties: {Queue: !GetAtt JobsQueue.Arn, BatchSize: 10}
+
+  ExportFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: app.export
+      CodeUri: src/
+      FunctionUrlConfig:
+        AuthType: NONE
+      Policies:
+        - S3FullAccessPolicy: {BucketName: !Ref ReportsBucket}
+        - DynamoDBReadPolicy: {TableName: !Ref OrdersTable}
+
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{AttributeName: id, AttributeType: S}]
+      KeySchema: [{AttributeName: id, KeyType: HASH}]
+
+  ReportsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      AccessControl: PublicRead
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: false
+        BlockPublicPolicy: false
+        IgnorePublicAcls: false
+        RestrictPublicBuckets: false
+
+  ReportsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReportsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action: ['s3:GetObject', 's3:PutObject']
+            Resource: !Sub '${ReportsBucket.Arn}/*'
+          - Effect: Allow
+            Principal: {AWS: !Sub 'arn:aws:iam::${PartnerAccountId}:root'}
+            Action: 's3:*'
+            Resource: [!GetAtt ReportsBucket.Arn, !Sub '${ReportsBucket.Arn}/*']
+
+  JobsQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 30
+
+  JobsQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref JobsQueue]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: '*'
+            Action: sqs:SendMessage
+            Resource: !GetAtt JobsQueue.Arn
+
+Outputs:
+  ApiUrl:
+    Value: !Sub 'https://${OrdersApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}'
+  ExportUrl:
+    Value: !GetAtt ExportFunctionUrl.FunctionUrl
+  Config:
+    Value: !Sub 'token=${AdminToken} db=${DbPassword}'
+    Export:
+      Name: !Sub '${AWS::StackName}-config'
