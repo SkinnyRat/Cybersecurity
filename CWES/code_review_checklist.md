@@ -130,7 +130,27 @@ Built from exercise #04 (`CodeReviews/aws_iam_04.py`). Read the policy documents
 - [ ] ARNs/identities derived with `split("/")[-1]` (session names are caller-controlled for assumed roles)
 - [ ] Credentials, access keys, session tokens in logs; `repr(e)` returned to the client
 
-### 5. Writing it up for IAM reviews
+### 5. IaC: SAM / CloudFormation templates (exercise #05)
+Three questions: what is reachable with no credentials, what can each role do if its code is exploited, who can change what gets deployed.
+- [ ] `Auth: Authorizer: NONE`, `FunctionUrlConfig: AuthType NONE`, `Principal: '*'` on S3/SQS/SNS policies (no `aws:SourceArn`/`SourceAccount` condition)
+- [ ] Execution roles with `Action: service:*` / `Resource: '*'` or managed `AdministratorAccess`; which function reads untrusted input (SQS, webhook) while holding the strongest role?
+- [ ] Parameters with secret `Default:` values and no `NoEcho`; secrets in `Outputs`/`Export`, in Lambda env vars, or `{{resolve:ssm:}}` (plaintext)
+- [ ] S3: ACL `PublicRead`, `PublicAccessBlock` false, anonymous `PutObject` (stored XSS, overwrite), no `aws:SecureTransport`, no versioning/logging
+- [ ] Third-party or unpinned Lambda layers and images (supply chain); `LATEST`
+- [ ] API Gateway: `DataTraceEnabled` logs headers/bodies; API keys are not auth; no throttling or usage plan; global `Timeout`/`MemorySize` (denial of wallet)
+- [ ] Authorizer: validates the token for real? cached policy scope, TTL, `==` compare
+- [ ] Missing `DeletionPolicy`/`UpdateReplacePolicy`, PITR, SSE-KMS, DLQ, permissions boundary
+- [ ] CORS wildcard is low severity with bearer headers; do not call it CSRF
+
+### 6. CI/CD pipelines (GitHub Actions deploying IaC)
+- [ ] `pull_request_target` (or `workflow_run`) that checks out the PR head: untrusted code with secrets/OIDC ("pwn request")
+- [ ] `${{ github.event.* }}` / `head_ref` / `inputs.*` interpolated in `run:` (script injection); pass via `env:` and quote
+- [ ] `--no-confirm-changeset` with `CAPABILITY_NAMED_IAM`/`AUTO_EXPAND`; no protected `environment:` with reviewers; prod deploy on PR events
+- [ ] Actions on `@main` or tags instead of commit SHAs; workflow-level `permissions` (`contents: write`, `id-token: write`)
+- [ ] Secrets expanded into command lines; leftover long-lived AWS keys in repo secrets
+- [ ] The OIDC role's trust `sub` and its permissions (see section 2): chain pipeline to IAM
+
+### 7. Writing it up for IAM reviews
 - [ ] Name the technique (for example "PassRole + CreateFunction + Invoke") and the end state (admin, takeover of user X)
 - [ ] State **reachability**: which principal can call which API, and via which path (gateway vs direct invoke)
 - [ ] Give the exact call sequence, in order
