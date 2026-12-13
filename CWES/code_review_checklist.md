@@ -78,6 +78,7 @@ Don't ask "does this endpoint have auth?". Grep for sinks and trace each one bac
 - [ ] **Rank** the findings; say what you'd fix first and why
 - [ ] State impact assumptions when severity depends on context ("balance matters if it buys something real")
 - [ ] Give the fix for each, not just the problem
+- [ ] For every finding, one line each: **what the attacker gets** and **who can reach it** (a bare "SSRF" or "logging" is not a finding); rank, then chain
 
 ### Quick payload reference
 | Class | Probe | Exploit |
@@ -87,6 +88,8 @@ Don't ask "does this endpoint have auth?". Grep for sinks and trace each one bac
 | PyYAML | n/a | `!!python/object/apply:os.system ["id"]` |
 | Path traversal | `../` | `../../var/log/nginx/access` (account for forced suffixes) |
 | SSRF | `http://127.0.0.1:PORT` | `http://169.254.169.254/latest/meta-data/` (`requests` doesn't support `file://`) |
+| SSRF in Lambda (`urllib`, supports `file://`) | n/a | `file:///proc/self/environ` -> `AWS_ACCESS_KEY_ID/SECRET/SESSION_TOKEN`, then use them off-AWS (169.254.169.254 is EC2, not Lambda) |
+| PartiQL (DynamoDB) injection | `'` -> error | `x' OR owner<>'x` (no `--` comments); often plain IDOR is enough |
 | CSWSH | missing `Origin` check | page JS: `new WebSocket("wss://target/ws")` sends the victim's cookies |
 
 ---
@@ -150,7 +153,18 @@ Three questions: what is reachable with no credentials, what can each role do if
 - [ ] Secrets expanded into command lines; leftover long-lived AWS keys in repo secrets
 - [ ] The OIDC role's trust `sub` and its permissions (see section 2): chain pipeline to IAM
 
-### 7. Writing it up for IAM reviews
+### 7. CDN + Function URL + DynamoDB (exercise #06)
+- [ ] Origin lockdown: is there a check that the request came from CloudFront, and can it be bypassed (fallback conditions like `or via`, default/guessable secret, `!=` compare)? Prefer OAC with `AWS_IAM` on the Function URL
+- [ ] Anything CloudFront-derived (`cloudfront-viewer-country`, `x-forwarded-for`, `x-forwarded-host`) is only trusted if the origin is unreachable directly; the first XFF entry is client-controlled
+- [ ] Cache: `Cache-Control: public` on per-user or error responses; cache policy keys that omit `Authorization`/query strings/cookies (cross-user leak, poisoning, cache deception); reflected `Host`/XFH in cached bodies
+- [ ] Calls to the CDN API (`CreateInvalidation`): attacker-chosen `dist`/`paths`, `/*`, one invalidation per write (cost, limits); role with `cloudfront:*` on `*`
+- [ ] JWT: `verify_signature: False`, missing `algorithms=`, `aud`/`iss`/`exp` unchecked; `role` taken from claims you did not verify
+- [ ] DynamoDB: PartiQL via f-strings; `get_item`/`update_item` with no owner check (IDOR); `put_item` without `ConditionExpression` (overwrite by client `id`), client-chosen `owner`, mass assignment of the whole body; unbounded scans
+- [ ] Error handlers returning `repr(e)` or the whole `event` (leaks injected origin secrets); logging the whole event (bearer tokens)
+- [ ] SSRF reading the function's own credentials (`file:///proc/self/environ`); then ask what the role can do from outside AWS
+- [ ] Detection angle: which of these show up in CloudTrail (data events on) / GuardDuty / Inspector, and which are app-log only?
+
+### 8. Writing it up for IAM reviews
 - [ ] Name the technique (for example "PassRole + CreateFunction + Invoke") and the end state (admin, takeover of user X)
 - [ ] State **reachability**: which principal can call which API, and via which path (gateway vs direct invoke)
 - [ ] Give the exact call sequence, in order
