@@ -156,12 +156,14 @@ Three questions: what is reachable with no credentials, what can each role do if
 ### 7. CDN + Function URL + DynamoDB (exercise #06)
 - [ ] Origin lockdown: is there a check that the request came from CloudFront, and can it be bypassed (fallback conditions like `or via`, default/guessable secret, `!=` compare)? Prefer OAC with `AWS_IAM` on the Function URL
 - [ ] Anything CloudFront-derived (`cloudfront-viewer-country`, `x-forwarded-for`, `x-forwarded-host`) is only trusted if the origin is unreachable directly; the first XFF entry is client-controlled
-- [ ] Cache: `Cache-Control: public` on per-user or error responses; cache policy keys that omit `Authorization`/query strings/cookies (cross-user leak, poisoning, cache deception); reflected `Host`/XFH in cached bodies
-- [ ] Calls to the CDN API (`CreateInvalidation`): attacker-chosen `dist`/`paths`, `/*`, one invalidation per write (cost, limits); role with `cloudfront:*` on `*`
-- [ ] JWT: `verify_signature: False`, missing `algorithms=`, `aud`/`iss`/`exp` unchecked; `role` taken from claims you did not verify
+- [ ] Cache: `Cache-Control: public` on per-user or error responses; cache policy keys that omit `Authorization`/query strings/cookies (cross-user leak, poisoning, cache deception); reflected `Host`/XFH in cached bodies. Scope to what's actually cached: CloudFront's default *cached methods* are GET/HEAD only even when more methods are *allowed* — a `Cache-Control` header on a POST/PUT/DELETE response is usually dead weight, don't flag it as a leak without confirming the behavior caches that method
+- [ ] Calls to the CDN API (`CreateInvalidation`): attacker-chosen `dist`/`paths`, `/*`, one invalidation per write (cost, limits); role with `cloudfront:*` on `*`. Remember what the call actually does: it purges edge cache, nothing else — don't expect it to touch application data, verify via the console's Invalidations tab or an `x-cache` Hit->Miss flip
+- [ ] JWT: `verify_signature: False`, missing `algorithms=`, `aud`/`iss`/`exp` unchecked; `role` taken from claims you did not verify. Trace *which* claims the code actually reads — a claim you put in a forged token (e.g. `"country"`) is meaningless if the handler instead reads a CDN-set header (`cloudfront-viewer-country`) for that same decision
 - [ ] DynamoDB: PartiQL via f-strings; `get_item`/`update_item` with no owner check (IDOR); `put_item` without `ConditionExpression` (overwrite by client `id`), client-chosen `owner`, mass assignment of the whole body; unbounded scans
 - [ ] Error handlers returning `repr(e)` or the whole `event` (leaks injected origin secrets); logging the whole event (bearer tokens)
 - [ ] SSRF reading the function's own credentials (`file:///proc/self/environ`); then ask what the role can do from outside AWS
+- [ ] Control-flow fallthrough: an `if` that checks authorization but has **no `else`** falls through to whatever comes next (often a generic 404/catch-all), which masks an authz failure as "not found" and can silently inherit into a later branch
+- [ ] Inconsistent body decoding across handlers in the same function (one path checks `isBase64Encoded`, another doesn't): a reliability bug on its own, but the general pattern (one code path validates/decodes, a sibling path doesn't) is how filter/validation bypasses happen elsewhere
 - [ ] Detection angle: which of these show up in CloudTrail (data events on) / GuardDuty / Inspector, and which are app-log only?
 
 ### 8. Writing it up for IAM reviews
