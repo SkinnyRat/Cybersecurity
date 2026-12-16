@@ -1,0 +1,67 @@
+# Code review practice #05 (3/3): .github/workflows/deploy.yml (repo acme-corp/orders-api)
+# Context: public repo, forks allowed, external contributors open PRs. The OIDC
+# role is DeployRole from the earlier IAM exercise (cloudformation:*, iam:CreateRole,
+# iam:AttachRolePolicy, iam:PassRole on *). Repo secrets: AWS_ACCESS_KEY_ID,
+# AWS_SECRET_ACCESS_KEY (legacy), SLACK_WEBHOOK.
+
+name: deploy
+on:
+  pull_request_target:
+    types: [opened, synchronize, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      stack_name:
+        description: Stack to deploy
+        default: orders-prod
+      extra_args:
+        description: Extra sam args
+        default: ''
+
+permissions:
+  id-token: write
+  contents: write
+  pull-requests: write
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: aws-actions/configure-aws-credentials@main
+        with:
+          role-to-assume: arn:aws:iam::111111111111:role/DeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/setup-sam@v2
+
+      - name: Show PR title
+        run: echo "Deploying PR ${{ github.event.pull_request.title }}"
+
+      - name: Build
+        run: |
+          pip install -r requirements.txt
+          sam build --use-container
+
+      - name: Deploy
+        run: |
+          sam deploy \
+            --stack-name ${{ github.event.inputs.stack_name || 'orders-prod' }} \
+            --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND \
+            --no-confirm-changeset --no-fail-on-empty-changeset \
+            --resolve-s3 \
+            --parameter-overrides AdminToken=${{ secrets.ADMIN_TOKEN }} DbPassword=${{ secrets.DB_PASSWORD }} \
+            ${{ github.event.inputs.extra_args }}
+
+      - name: Notify
+        if: always()
+        run: |
+          curl -s -X POST ${{ secrets.SLACK_WEBHOOK }} \
+            -d "{\"text\": \"deployed ${{ github.head_ref }} by ${{ github.actor }}\"}"
