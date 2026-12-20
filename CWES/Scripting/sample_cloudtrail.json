@@ -1,0 +1,16 @@
+{"Records": [
+ {"eventTime":"2026-12-01T10:05:00Z","eventName":"ConsoleLogin","sourceIPAddress":"203.0.113.5","userIdentity":{"type":"IAMUser","userName":"alice"},"responseElements":{"ConsoleLogin":"Success"},"additionalEventData":{"MFAUsed":"No"}},
+ {"eventTime":"2026-12-01T10:00:00Z","eventName":"ConsoleLogin","sourceIPAddress":"203.0.113.5","userIdentity":{"type":"IAMUser","userName":"alice"},"responseElements":{"ConsoleLogin":"Failure"},"additionalEventData":{"MFAUsed":"No"}},
+ {"eventTime":"2026-12-01T10:01:00Z","eventName":"ConsoleLogin","sourceIPAddress":"203.0.113.5","userIdentity":{"type":"IAMUser","userName":"alice"},"responseElements":{"ConsoleLogin":"Failure"},"additionalEventData":{"MFAUsed":"No"}},
+ {"eventTime":"2026-12-01T10:02:00Z","eventName":"ConsoleLogin","sourceIPAddress":"203.0.113.5","userIdentity":{"type":"IAMUser","userName":"alice"},"responseElements":{"ConsoleLogin":"Failure"},"additionalEventData":{"MFAUsed":"No"}},
+ {"eventTime":"2026-12-01T10:03:00Z","eventName":"ConsoleLogin","sourceIPAddress":"203.0.113.5","userIdentity":{"type":"IAMUser","userName":"alice"},"responseElements":{"ConsoleLogin":"Failure"},"additionalEventData":{"MFAUsed":"No"}},
+ {"eventTime":"2026-12-01T10:04:00Z","eventName":"ConsoleLogin","sourceIPAddress":"203.0.113.5","userIdentity":{"type":"IAMUser","userName":"alice"},"responseElements":{"ConsoleLogin":"Failure"},"additionalEventData":{"MFAUsed":"No"}},
+ {"eventTime":"2026-12-01T11:00:00Z","eventName":"ConsoleLogin","sourceIPAddress":"198.51.100.9","userIdentity":{"type":"IAMUser","userName":"bob"},"responseElements":{"ConsoleLogin":"Failure"}},
+ {"eventTime":"2026-12-01T11:00:30Z","eventName":"ConsoleLogin","sourceIPAddress":"198.51.100.9","userIdentity":{"type":"IAMUser","userName":"carol"},"responseElements":{"ConsoleLogin":"Failure"}},
+ {"eventTime":"2026-12-01T11:01:00Z","eventName":"ConsoleLogin","sourceIPAddress":"198.51.100.9","userIdentity":{"type":"IAMUser","userName":"dave"},"responseElements":{"ConsoleLogin":"Failure"}},
+ {"eventTime":"2026-12-01T09:00:00Z","eventName":"ConsoleLogin","sourceIPAddress":"192.0.2.1","userIdentity":{"type":"IAMUser","userName":"erin"},"responseElements":{"ConsoleLogin":"Failure"}},
+ {"eventTime":"2026-12-01T09:00:20Z","eventName":"ConsoleLogin","sourceIPAddress":"192.0.2.1","userIdentity":{"type":"IAMUser","userName":"erin"},"responseElements":{"ConsoleLogin":"Success"},"additionalEventData":{"MFAUsed":"Yes"}},
+ {"eventTime":"2026-12-01T09:30:00Z","eventName":"ConsoleLogin","sourceIPAddress":"192.0.2.77","userIdentity":{"type":"Root"},"responseElements":null},
+ {"eventTime":"not-a-date","eventName":"ConsoleLogin","sourceIPAddress":"192.0.2.88","userIdentity":{"type":"IAMUser","userName":"frank"},"responseElements":{"ConsoleLogin":"Failure"}},
+ {"eventTime":"2026-12-01T09:31:00Z","eventName":"GetObject","sourceIPAddress":"192.0.2.1","userIdentity":{"type":"IAMUser","userName":"erin"}}
+]}
