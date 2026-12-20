@@ -36,7 +36,52 @@ import sys
 
 def audit(policies):
     findings = []
-    # TODO
+    for policy in policies:
+        name = policy.get("name")
+        try:
+            statements = (policy.get("document") or {}).get("Statement", [])
+
+            for statement in statements:
+                effect = json.dumps(statement) 
+                severity = ""
+                rule = ""
+
+                if '"Action": "*"' in effect and '"Resource": "*"' in effect and '"Effect": "Allow"' in effect:
+                    severity = "critical"
+                    rule = "admin_wildcard"
+                
+                if '"NotAction":' in effect and '"Resource": "*"' in effect and '"Effect": "Allow"' in effect:
+                    severity = "high"
+                    rule = "not_action"
+
+                if '"Action": "iam:PassRole"' in effect and '"Resource": "*"' in effect and '"Effect": "Allow"' in effect:
+                    severity = "high"
+                    rule = "passrole_star"
+
+                if any(action in effect.lower() for action in ["iam:create*", "iam:setdefaultpolicyversion", "iam:attachuserpolicy", "iam:attachrolepolicy", "iam:putuserpolicy", "iam:putrolepolicy", "iam:createaccesskey", "iam:updateassumerolepolicy"]) and '"Effect": "Allow"' in effect:
+                    severity = "high"
+                    rule = "privesc_action"
+
+                if '"Principal": "*"' in effect and '"Condition":' not in effect and '"Effect": "Allow"' in effect:
+                    severity = "medium"
+                    rule = "public_principal"
+
+                findings.append({
+                    "policy": name,
+                    "statement": effect,
+                    "severity": severity,
+                    "rule": rule,
+                    "detail": f""
+                })
+
+        except:
+            findings.append({
+                "policy": name,
+                "statement": None,
+                "severity": "medium",
+                "rule": "malformed",
+                "detail": f"Policy document is malformed or missing: {policy.get('document')}"
+            })
     return findings
 
 
