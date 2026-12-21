@@ -170,9 +170,9 @@ if __name__ == "__main__":
     det = Detector()
     for rec in records:                    # stand-in for a live feed (queue, tail, stream)
         for a in det.ingest(rec):
-            print(json.dumps(a))
+            print(json.dumps(a, indent=2))
     for a in det.flush():                  # end of stream
-        print(json.dumps(a))
+        print(json.dumps(a, indent=2))
     print(f"Late events dropped: {det.dropped}", file=sys.stderr)
 
 
