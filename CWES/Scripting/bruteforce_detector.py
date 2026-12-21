@@ -89,7 +89,7 @@ def analyze(records):
     return {
         "brute_force": [
             {"ip": h["ip"], "user": h["user"], "failures": h["failures"],
-             "window_start": to_iso(h["window_start"]), "window_end": to_iso(h["last_fail"]),
+             "window_start": to_iso(h["window_start"]), "last_fail": to_iso(h["last_fail"]),
              "compromised": h["compromised"]}
             for h in brute.values()
         ],
