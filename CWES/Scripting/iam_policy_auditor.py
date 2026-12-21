@@ -30,7 +30,7 @@
 #   1. Why is "Effect: Deny" ignored here, and what does that make this tool unable to tell you?
 #   2. Name one privesc path this rule list misses (hint: iam:PassRole + a compute service).
 
-import sys, json
+import sys, json, fnmatch
 
 SEVERITY_ORDER = {
     "critical": 0,
@@ -40,7 +40,7 @@ SEVERITY_ORDER = {
 }
 
 privesc_actions = {
-    "iam:create*",
+    "iam:createpolicyversion",
     "iam:setdefaultpolicyversion",
     "iam:attachuserpolicy",
     "iam:attachrolepolicy",
@@ -54,6 +54,10 @@ def _as_list(value):
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
+
+def covers(patterns, action):
+    """True if any policy action pattern (may contain * or ?) grants this concrete action."""
+    return any(fnmatch.fnmatchcase(action, p) for p in patterns)
 
 def evaluate_statement(statement: dict) -> list[tuple[str, str, str]]:
     """Return a list of (severity, rule, actions) tuples if the statement is a finding, else an empty list."""
@@ -77,8 +81,8 @@ def evaluate_statement(statement: dict) -> list[tuple[str, str, str]]:
     rules = [
         ("critical", "admin_wildcard", "*" in actions and has_wildcard_resource),
         ("high", "not_action", bool(not_actions) and has_wildcard_resource),
-        ("high", "passrole_star", "iam:passrole" in actions and has_wildcard_resource),
-        ("high", "privesc_action", any(a in privesc_actions for a in actions)),
+        ("high", "passrole_star", covers(actions, "iam:passrole") and has_wildcard_resource),
+        ("high", "privesc_action", any(covers(actions, d) for d in privesc_actions)),
         ("medium", "public_principal", is_public_principal and not has_condition),
     ]
     
