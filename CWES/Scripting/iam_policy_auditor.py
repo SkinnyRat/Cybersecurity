@@ -30,59 +30,103 @@
 #   1. Why is "Effect: Deny" ignored here, and what does that make this tool unable to tell you?
 #   2. Name one privesc path this rule list misses (hint: iam:PassRole + a compute service).
 
-import json
-import sys
+import sys, json
+
+SEVERITY_ORDER = {
+    "critical": 0,
+    "high": 1,
+    "medium": 2,
+    "low": 3,
+}
+
+privesc_actions = {
+    "iam:create*",
+    "iam:setdefaultpolicyversion",
+    "iam:attachuserpolicy",
+    "iam:attachrolepolicy",
+    "iam:putuserpolicy",
+    "iam:putrolepolicy",
+    "iam:createaccesskey",
+    "iam:updateassumerolepolicy",
+}
+
+def _as_list(value):
+    if value is None:
+        return []
+    return value if isinstance(value, list) else [value]
+
+def evaluate_statement(statement: dict) -> list[tuple[str, str, str]]:
+    """Return a list of (severity, rule, actions) tuples if the statement is a finding, else an empty list."""
+
+    result = []
+    effect = statement.get("Effect", "").lower()
+    if effect != "allow":
+        return result
+
+    actions = [a.lower() for a in _as_list(statement.get("Action"))]
+    not_actions = _as_list(statement.get("NotAction"))
+    resources = _as_list(statement.get("Resource"))
+    principal = statement.get("Principal")
+    has_condition = bool(statement.get("Condition"))
+
+    has_wildcard_resource = "*" in resources
+    is_public_principal = principal == "*" or (
+        isinstance(principal, dict) and "*" in _as_list(principal.get("AWS"))
+    )
+
+    rules = [
+        ("critical", "admin_wildcard", "*" in actions and has_wildcard_resource),
+        ("high", "not_action", bool(not_actions) and has_wildcard_resource),
+        ("high", "passrole_star", "iam:passrole" in actions and has_wildcard_resource),
+        ("high", "privesc_action", any(a in privesc_actions for a in actions)),
+        ("medium", "public_principal", is_public_principal and not has_condition),
+    ]
+    
+    for severity, rule, matched in rules:
+        if matched:
+            result.append((severity, rule, actions))
+
+    return result
 
 
 def audit(policies):
     findings = []
     for policy in policies:
         name = policy.get("name")
+        doc = policy.get("document")
+
         try:
-            statements = (policy.get("document") or {}).get("Statement", [])
+            if not isinstance(doc, dict) or "Statement" not in doc:
+                raise ValueError("Missing or invalid Statement block")
 
-            for statement in statements:
-                effect = json.dumps(statement) 
-                severity = ""
-                rule = ""
+            statements = _as_list(doc["Statement"])
 
-                if '"Action": "*"' in effect and '"Resource": "*"' in effect and '"Effect": "Allow"' in effect:
-                    severity = "critical"
-                    rule = "admin_wildcard"
-                
-                if '"NotAction":' in effect and '"Resource": "*"' in effect and '"Effect": "Allow"' in effect:
-                    severity = "high"
-                    rule = "not_action"
+            for i, statement in enumerate(statements):
+                result = evaluate_statement(statement)
 
-                if '"Action": "iam:PassRole"' in effect and '"Resource": "*"' in effect and '"Effect": "Allow"' in effect:
-                    severity = "high"
-                    rule = "passrole_star"
+                for severity, rule, actions in result:
+                    findings.append({
+                        "policy": name,
+                        "statement": i,
+                        "severity": severity,
+                        "rule": rule,
+                        "detail": f"{actions}"
+                    })
 
-                if any(action in effect.lower() for action in ["iam:create*", "iam:setdefaultpolicyversion", "iam:attachuserpolicy", "iam:attachrolepolicy", "iam:putuserpolicy", "iam:putrolepolicy", "iam:createaccesskey", "iam:updateassumerolepolicy"]) and '"Effect": "Allow"' in effect:
-                    severity = "high"
-                    rule = "privesc_action"
-
-                if '"Principal": "*"' in effect and '"Condition":' not in effect and '"Effect": "Allow"' in effect:
-                    severity = "medium"
-                    rule = "public_principal"
-
-                findings.append({
-                    "policy": name,
-                    "statement": effect,
-                    "severity": severity,
-                    "rule": rule,
-                    "detail": f""
-                })
-
-        except:
+        except Exception as e:
             findings.append({
                 "policy": name,
                 "statement": None,
                 "severity": "medium",
                 "rule": "malformed",
-                "detail": f"Policy document is malformed or missing: {policy.get('document')}"
+                "detail": f"Malformed policy ({e}): {doc}"
             })
-    return findings
+
+    sorted_findings = sorted(
+        findings,
+        key=lambda item: SEVERITY_ORDER.get(item["severity"].lower(), 99)
+    )
+    return sorted_findings
 
 
 if __name__ == "__main__":
