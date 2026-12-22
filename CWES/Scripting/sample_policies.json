@@ -1,0 +1,45 @@
+{
+  "policies": [
+    {
+      "name": "DevAdmin",
+      "document": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": "*", "Resource": "*"}
+      ]}
+    },
+    {
+      "name": "LambdaDeployer",
+      "document": {"Version": "2012-10-17", "Statement": {
+        "Effect": "Allow", "Action": ["lambda:*", "iam:PassRole"], "Resource": "*"
+      }}
+    },
+    {
+      "name": "ReadOnlyish",
+      "document": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": "s3:Get*", "Resource": "arn:aws:s3:::reports/*"},
+        {"Effect": "Allow", "NotAction": "iam:*", "Resource": "*"}
+      ]}
+    },
+    {
+      "name": "IamSelfService",
+      "document": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["iam:CreatePolicyVersion", "iam:AttachUserPolicy"], "Resource": "arn:aws:iam::111122223333:*"},
+        {"Effect": "Deny", "Action": "iam:DeleteUser", "Resource": "*"}
+      ]}
+    },
+    {
+      "name": "PublicBucket",
+      "document": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Principal": "*", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::assets/*"},
+        {"Effect": "Allow", "Principal": {"AWS": "*"}, "Action": "s3:PutObject", "Resource": "arn:aws:s3:::drop/*",
+         "Condition": {"StringEquals": {"aws:PrincipalOrgID": "o-abc123"}}}
+      ]}
+    },
+    {
+      "name": "Clean",
+      "document": {"Version": "2012-10-17", "Statement": [
+        {"Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::logs/*"]}
+      ]}
+    },
+    {"name": "Broken", "document": "not a policy"}
+  ]
+}
