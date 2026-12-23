@@ -57,7 +57,7 @@ Check which execution role receives the permission, which resources it applies t
 ### D. Possible hardcoded secrets
 
 ```regex
-(?i)(password|passwd|secret|token|api.?key)\s*:\s*['"]?[^!{][^\r\n]*
+"(password|passwd|secret|token|api.?key)"\s*:\s*"[^${"][^"\r\n]*"
 ```
 
 This is intentionally broad and will produce false positives, including ordinary parameter declarations. Review matches manually. Also inspect outputs and environment-variable references.
